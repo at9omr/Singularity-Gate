@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Abdallah Khafagah | Singularity Gate</title>
+<style>
+  body {
+    margin: 0;
+    overflow: hidden;
+    font-family: 'Segoe UI', 'Courier New', monospace;
+  }
+  #info {
+    position: fixed;
+    bottom: 20px;
+    left: 20px;
+    z-index: 100;
+    color: rgba(255, 255, 255, 0.75);
+    background: rgba(0,0,0,0.55);
+    padding: 10px 20px;
+    border-radius: 30px;
+    backdrop-filter: blur(8px);
+    font-size: 13px;
+    letter-spacing: 2px;
+    pointer-events: none;
+    font-family: monospace;
+    border-left: 3px solid #ff3366;
+  }
+  #status {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    z-index: 100;
+    color: #ff4466;
+    background: rgba(0,0,0,0.7);
+    padding: 10px 20px;
+    border-radius: 30px;
+    font-size: 13px;
+    font-weight: bold;
+    font-family: monospace;
+    letter-spacing: 2px;
+    pointer-events: none;
+    text-shadow: 0 0 10px rgba(255,68,102,0.6);
+    backdrop-filter: blur(8px);
+    border-right: 2px solid #ff6688;
+  }
+  #credits {
+    position: fixed;
+    top: 20px;
+    left: 20px;
+    z-index: 100;
+    color: rgba(220,200,180,0.6);
+    background: rgba(0,0,0,0.35);
+    padding: 5px 15px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-family: monospace;
+    pointer-events: none;
+    backdrop-filter: blur(4px);
+  }
+  #controls-tip {
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    z-index: 100;
+    color: rgba(255,200,160,0.7);
+    background: rgba(0,0,0,0.4);
+    padding: 6px 14px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-family: monospace;
+    pointer-events: none;
+    backdrop-filter: blur(4px);
+    letter-spacing: 1px;
+  }
+  @keyframes criticalPulse {
+    0% { opacity: 0.7; text-shadow: 0 0 2px rgba(255,50,80,0.3); }
+    100% { opacity: 1; text-shadow: 0 0 18px rgba(255,50,80,0.9); }
+  }
+  .critical-status {
+    animation: criticalPulse 0.25s infinite alternate;
+    color: #ff5577;
+  }
+  .blackout {
+    position: fixed;
+    inset: 0;
+    background: black;
+    z-index: 1000;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.2s ease;
+  }
+  .cinematic-name {
+    position: fixed;
+    top: 50%;
+    left: -100%;
+    transform: translateY(-50%);
+    z-index: 1001;
+    pointer-events: none;
+    font-family: 'Courier New', monospace;
+    font-size: clamp(2rem, 8vw, 5rem);
+    font-weight: 900;
+    letter-spacing: 0.15em;
+    white-space: nowrap;
+    color: transparent;
+    text-shadow: 0 0 20px rgba(255,100,150,0.8);
+    background: linear-gradient(135deg, #ffcc88, #ff6688, #ffcc88);
+    -webkit-background-clip: text;
+    background-clip: text;
+    animation: slideName 2.2s cubic-bezier(0.2, 0.9, 0.3, 1.1) forwards;
+  }
+  @keyframes slideName {
+    0% { left: -100%; opacity: 0; filter: blur(12px);}
+    15% { left: 5%; opacity: 1; filter: blur(0px);}
+    35% { left: 35%; opacity: 1; filter: blur(0px); letter-spacing: 0.2em;}
+    65% { left: 55%; opacity: 1; filter: blur(0px);}
+    85% { left: 85%; opacity: 1; filter: blur(2px);}
+    100% { left: 110%; opacity: 0; filter: blur(15px);}
+  }
+</style>
+</head>
+<body>
+<div id="credits">ABDALLAH KHAFAGAH // SINGULARITY ENGINE</div>
+<div id="info">🌀 ACCRETION DISC // GRAVITATIONAL ARCHITECT</div>
+<div id="status">◉ DISTANCE: 12.0 R_s</div>
+<div id="controls-tip">🖱️ DRAG to orbit | CLICK to dive into singularity</div>
+<div id="blackout-layer" class="blackout"></div>
+
+<script type="importmap">
+  {
+    "imports": {
+      "three": "https://unpkg.com/three@0.128.0/build/three.module.js"
+    }
+  }
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+
+// --- INITIALIZATION ---
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x010105);
+scene.fog = new THREE.FogExp2(0x010105, 0.00012);
+
+const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.05, 12000);
+camera.position.set(0, 5, 28);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(window.devicePixelRatio);
+renderer.toneMapping = THREE.ReinhardToneMapping;
+renderer.toneMappingExposure = 1.7;
+document.body.appendChild(renderer.domElement);
+
+// --- BLACK HOLE CORE (ultra dark with event horizon glow) ---
+const coreGeo = new THREE.SphereGeometry(1.9, 256, 256);
+const coreMat = new THREE.MeshStandardMaterial({
+  color: 0x000000,
+  emissive: 0x220000,
+  emissiveIntensity: 0.6,
+  roughness: 0.15,
+  metalness: 0.98
+});
+const blackHoleCore = new THREE.Mesh(coreGeo, coreMat);
+scene.add(blackHoleCore);
+
+// --- ACCRETION DISC (EXTREME PARTICLE COUNT) ---
+const discCount = 52000;
+const discGeo = new THREE.BufferGeometry();
+const discPos = new Float32Array(discCount * 3);
+const discCol = new Float32Array(discCount * 3);
+
+for (let i = 0; i < discCount; i++) {
+  const r = 2.2 + Math.pow(Math.random(), 1.4) * 13.5;
+  const angle = Math.random() * Math.PI * 2;
+  const yOffset = (Math.random() - 0.5) * 0.55 * Math.pow(r / 8, 0.8);
+  const x = Math.cos(angle) * r;
+  const z = Math.sin(angle) * r;
+  discPos[i*3] = x;
+  discPos[i*3+1] = yOffset * 0.9;
+  discPos[i*3+2] = z;
+  
+  const heat = Math.max(0, 1 - (r - 2) / 12);
+  discCol[i*3] = 1.0;
+  discCol[i*3+1] = 0.2 + heat * 0.9;
+  discCol[i*3+2] = 0.05 + heat * 0.5;
+}
+discGeo.setAttribute('position', new THREE.BufferAttribute(discPos, 3));
+discGeo.setAttribute('color', new THREE.BufferAttribute(discCol, 3));
+const discPointsMat = new THREE.PointsMaterial({ size: 0.07, vertexColors: true, blending: THREE.AdditiveBlending, transparent: true });
+const accretionDisc = new THREE.Points(discGeo, discPointsMat);
+scene.add(accretionDisc);
+
+// --- PLASMA RINGS WITH EXTREME DISTORTION---
+const hotRing = new THREE.Mesh(
+  new THREE.TorusGeometry(2.35, 0.14, 180, 600),
+  new THREE.MeshStandardMaterial({ color: 0xff2266, emissive: 0xff2200, emissiveIntensity: 2.2, transparent: true, blending: THREE.AdditiveBlending })
+);
+hotRing.rotation.x = Math.PI / 2.1;
+scene.add(hotRing);
+
+const plasmaRing = new THREE.Mesh(
+  new THREE.TorusGeometry(3.8, 0.11, 180, 800),
+  new THREE.MeshStandardMaterial({ color: 0xff8833, emissive: 0xff4411, emissiveIntensity: 1.5, transparent: true, blending: THREE.AdditiveBlending })
+);
+plasmaRing.rotation.x = Math.PI / 2.3;
+scene.add(plasmaRing);
+
+const outerRing = new THREE.Mesh(
+  new THREE.TorusGeometry(6.2, 0.09, 160, 900),
+  new THREE.MeshStandardMaterial({ color: 0xffaa66, emissive: 0xff6622, emissiveIntensity: 0.9, transparent: true, blending: THREE.AdditiveBlending })
+);
+outerRing.rotation.x = Math.PI / 2.5;
+scene.add(outerRing);
+
+// --- RELATIVISTIC JETS (DUAL) ---
+const jetParticles = 3400;
+const jetGeometry = new THREE.BufferGeometry();
+const jetPosArray = new Float32Array(jetParticles * 3);
+const jetColorArray = new Float32Array(jetParticles * 3);
+for (let i = 0; i < jetParticles; i++) {
+  const side = Math.random() > 0.5 ? 1 : -1;
+  const radius = 1.4 + Math.random() * 2.2;
+  const angle = Math.random() * Math.PI * 2;
+  const height = side * (Math.pow(Math.random(), 1.1) * 22);
+  const x = Math.cos(angle) * radius * (1 - Math.abs(height) / 28);
+  const z = Math.sin(angle) * radius * (1 - Math.abs(height) / 28);
+  jetPosArray[i*3] = x;
+  jetPosArray[i*3+1] = height;
+  jetPosArray[i*3+2] = z;
+  jetColorArray[i*3] = 1.0;
+  jetColorArray[i*3+1] = 0.4 + Math.random() * 0.5;
+  jetColorArray[i*3+2] = 0.2 + Math.random() * 0.3;
+}
+jetGeometry.setAttribute('position', new THREE.BufferAttribute(jetPosArray, 3));
+jetGeometry.setAttribute('color', new THREE.BufferAttribute(jetColorArray, 3));
+const jetPoints = new THREE.Points(jetGeometry, new THREE.PointsMaterial({ size: 0.11, vertexColors: true, blending: THREE.AdditiveBlending }));
+scene.add(jetPoints);
+
+// --- GRAVITATIONAL LENSING FIELD ---
+const lensSphere = new THREE.Mesh(
+  new THREE.SphereGeometry(4.8, 128, 128),
+  new THREE.MeshBasicMaterial({ color: 0xffaa77, transparent: true, opacity: 0.09, side: THREE.BackSide, blending: THREE.AdditiveBlending })
+);
+scene.add(lensSphere);
+
+// --- STARFIELD BACKGROUND (HYPER DETAIL) ---
+const starFieldCount = 38000;
+const starBuffer = new THREE.BufferGeometry();
+const starPositions = new Float32Array(starFieldCount * 3);
+for (let i = 0; i < starFieldCount; i++) {
+  starPositions[i*3] = (Math.random() - 0.5) * 1200;
+  starPositions[i*3+1] = (Math.random() - 0.5) * 800;
+  starPositions[i*3+2] = (Math.random() - 0.5) * 600 - 150;
+}
+starBuffer.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+const starMaterial = new THREE.PointsMaterial({ color: 0xffffff, size: 0.22, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending });
+const stars = new THREE.Points(starBuffer, starMaterial);
+scene.add(stars);
+
+// --- GAS DUST ORBIT ---
+const dustCountExtra = 15000;
+const dustGeoExtra = new THREE.BufferGeometry();
+const dustPosExtra = new Float32Array(dustCountExtra * 3);
+for (let i = 0; i < dustCountExtra; i++) {
+  const r = 2.5 + Math.random() * 7;
+  const ang = Math.random() * Math.PI * 2;
+  dustPosExtra[i*3] = Math.cos(ang) * r;
+  dustPosExtra[i*3+1] = (Math.random() - 0.5) * 1.2;
+  dustPosExtra[i*3+2] = Math.sin(ang) * r;
+}
+dustGeoExtra.setAttribute('position', new THREE.BufferAttribute(dustPosExtra, 3));
+const dustPoints = new THREE.Points(dustGeoExtra, new THREE.PointsMaterial({ color: 0xffaa88, size: 0.035, blending: THREE.AdditiveBlending }));
+scene.add(dustPoints);
+
+// --- LIGHTS ---
+const ambient = new THREE.AmbientLight(0x110822);
+scene.add(ambient);
+const coreGlow = new THREE.PointLight(0xff4422, 1.8, 35);
+coreGlow.position.set(0, 0, 0);
+scene.add(coreGlow);
+const backLight = new THREE.PointLight(0x3366ff, 0.5);
+backLight.position.set(-3, 5, -8);
+scene.add(backLight);
+
+// --- CAMERA JOURNEY + CINEMATIC NAME RESET ---
+let journeyActive = false;
+let isInsideHorizon = false;
+let distanceFromBH = 12.0;
+let radialSpeed = 0;
+let cameraAngleX = 0, cameraAngleY = 0.35;
+let targetAngleX = 0, targetAngleY = 0.35;
+let isDragging = false;
+let lastX = 0, lastY = 0;
+let afterSingularity = false;
+let resetRequested = false;
+
+const blackoutDiv = document.getElementById('blackout-layer');
+const statusDiv = document.getElementById('status');
+const infoDiv = document.getElementById('info');
+
+function updateDistanceUI() {
+  if (!afterSingularity && !isInsideHorizon) {
+    const val = (distanceFromBH / 1.85).toFixed(2);
+    statusDiv.innerHTML = `◉ DISTANCE: ${val} R_s`;
+    if (distanceFromBH < 3.2) statusDiv.classList.add('critical-status');
+    else statusDiv.classList.remove('critical-status');
+  } else if (isInsideHorizon && !afterSingularity) {
+    statusDiv.innerHTML = `⚡ EVENT HORIZON BREACH ⚡`;
+    statusDiv.classList.add('critical-status');
+  }
+}
+
+function cinematicNameSequence() {
+  return new Promise((resolve) => {
+    const nameDiv = document.createElement('div');
+    nameDiv.className = 'cinematic-name';
+    nameDiv.textContent = 'ABDALLAH KHAFAGAH';
+    document.body.appendChild(nameDiv);
+    setTimeout(() => {
+      nameDiv.remove();
+      resolve();
+    }, 2600);
+  });
+}
+
+async function fullResetAfterCinematic() {
+  afterSingularity = false;
+  journeyActive = false;
+  isInsideHorizon = false;
+  distanceFromBH = 12.0;
+  radialSpeed = 0;
+  cameraAngleX = 0;
+  cameraAngleY = 0.35;
+  targetAngleX = 0;
+  targetAngleY = 0.35;
+  camera.fov = 72;
+  camera.updateProjectionMatrix();
+  camera.position.set(0, 5, 28);
+  renderer.toneMappingExposure = 1.7;
+  scene.background.setHex(0x010105);
+  scene.fog.density = 0.00012;
+  scene.fog.color.setHex(0x010105);
+  
+  // restore all visual elements
+  hotRing.visible = true;
+  plasmaRing.visible = true;
+  outerRing.visible = true;
+  accretionDisc.visible = true;
+  jetPoints.visible = true;
+  dustPoints.visible = true;
+  lensSphere.material.color.setHex(0xffaa77);
+  lensSphere.material.opacity = 0.09;
+  
+  // remove any extra dimension leftovers
+  if (window.surplusObjects) {
+    window.surplusObjects.forEach(obj => { if(obj && obj.parent) scene.remove(obj); });
+    window.surplusObjects = [];
+  }
+  
+  statusDiv.innerHTML = `◉ DISTANCE: 12.0 R_s`;
+  statusDiv.style.color = '#ff4466';
+  statusDiv.classList.remove('critical-status');
+  infoDiv.innerHTML = '🌀 ACCRETION DISC // GRAVITATIONAL ARCHITECT';
+  infoDiv.style.color = 'rgba(255, 255, 255, 0.75)';
+  
+  // blackout fade out
+  blackoutDiv.style.transition = 'opacity 1s ease';
+  blackoutDiv.style.opacity = '0';
+  setTimeout(() => { blackoutDiv.style.transition = ''; }, 1200);
+}
+
+function startCinematicBlackoutAndReset() {
+  if (resetRequested) return;
+  resetRequested = true;
+  afterSingularity = false;
+  // full blackout
+  blackoutDiv.style.transition = 'opacity 0.3s ease';
+  blackoutDiv.style.opacity = '1';
+  
+  setTimeout(async () => {
+    await cinematicNameSequence();
+    await fullResetAfterCinematic();
+    resetRequested = false;
+  }, 600);
+}
+
+// SURPRISE AFTER SINGULARITY: BLACKOUT -> NAME SLIDE -> FULL RESET
+function activateSurpriseDimension() {
+  afterSingularity = true;
+  journeyActive = false;
+  isInsideHorizon = false;
+  
+  // KILL ALL EXTRA EFFECTS BUT KEEP BLACK HOLE VISUALS
+  // hide fancy stuff temporarily but we keep original scene
+  // create cinematic blackout and name then reset
+  startCinematicBlackoutAndReset();
+}
+
+function createFlashEffect(intensity) {
+  const flashDiv = document.createElement('div');
+  flashDiv.style.position = 'fixed';
+  flashDiv.style.inset = '0';
+  flashDiv.style.backgroundColor = `rgba(255, 140, 60, ${intensity})`;
+  flashDiv.style.pointerEvents = 'none';
+  flashDiv.style.zIndex = 180;
+  document.body.appendChild(flashDiv);
+  setTimeout(() => flashDiv.remove(), 150);
+}
+
+// Mouse controls
+renderer.domElement.addEventListener('mousedown', (e) => {
+  if (afterSingularity || resetRequested) return;
+  isDragging = true;
+  lastX = e.clientX;
+  lastY = e.clientY;
+});
+window.addEventListener('mousemove', (e) => {
+  if (isDragging && !journeyActive && !afterSingularity && !resetRequested) {
+    const dx = e.clientX - lastX;
+    const dy = e.clientY - lastY;
+    targetAngleX += dx * 0.007;
+    targetAngleY += dy * 0.007;
+    targetAngleY = Math.max(-1.1, Math.min(1.1, targetAngleY));
+    lastX = e.clientX;
+    lastY = e.clientY;
+  }
+});
+window.addEventListener('mouseup', () => { isDragging = false; });
+
+// CLICK TO DIVE
+window.addEventListener('click', () => {
+  if (resetRequested || afterSingularity) return;
+  if (!journeyActive) {
+    journeyActive = true;
+    radialSpeed = 0.0018;
+    infoDiv.innerHTML = '🌀 GRAVITATIONAL INFLOW // SPAGHETTIFICATION 🌀';
+    infoDiv.style.color = '#ff8866';
+    createFlashEffect(0.4);
+  } else if (journeyActive && !isInsideHorizon && distanceFromBH > 2.1) {
+    radialSpeed += 0.004;
+    createFlashEffect(0.2);
+  }
+});
+
+// --- GLOBAL ANIMATION LOOP ---
+let lastTime = 0;
+window.surplusObjects = [];
+
+function animate(time) {
+  const delta = Math.min(0.033, (time - lastTime) / 1000);
+  lastTime = time;
+  
+  if (!afterSingularity && !resetRequested) {
+    // NORMAL BLACK HOLE SIMULATION
+    accretionDisc.rotation.y += 0.021;
+    hotRing.rotation.z += 0.028;
+    hotRing.rotation.y += 0.008;
+    plasmaRing.rotation.z += 0.022;
+    outerRing.rotation.z += 0.015;
+    dustPoints.rotation.y += 0.009;
+    jetPoints.rotation.y += 0.004;
+    lensSphere.material.opacity = 0.08 + Math.sin(time * 0.02) * 0.045;
+    coreGlow.intensity = 1.6 + Math.sin(time * 0.024) * 1.1;
+    
+    if (journeyActive) {
+      if (!isInsideHorizon) {
+        radialSpeed += 0.00028 * (1 + (14 / Math.max(2.2, distanceFromBH)));
+        radialSpeed = Math.min(radialSpeed, 0.098);
+        distanceFromBH -= radialSpeed * delta * 32;
+        
+        if (distanceFromBH <= 1.87 && !isInsideHorizon) {
+          isInsideHorizon = true;
+          createFlashEffect(0.85);
+          infoDiv.innerHTML = '⚡ EVENT HORIZON // SINGULARITY BREACH ⚡';
+          statusDiv.innerHTML = `⚠️ SPACETIME FABRIC RIP ⚠️`;
+          radialSpeed = 0.035;
+          setTimeout(() => {
+            if (!afterSingularity && !resetRequested) activateSurpriseDimension();
+          }, 400);
+        }
+        
+        const radiusCam = Math.max(1.9, distanceFromBH);
+        const xPos = Math.sin(cameraAngleX) * Math.cos(cameraAngleY) * radiusCam;
+        const yPos = Math.sin(cameraAngleY) * radiusCam * 0.7;
+        const zPos = Math.cos(cameraAngleX) * Math.cos(cameraAngleY) * radiusCam;
+        camera.position.set(xPos, yPos + Math.sin(time * 2) * 0.08, zPos);
+        camera.lookAt(0, 0, 0);
+        
+        const lensDistort = Math.max(0, (1 - (radiusCam - 1.8) / 6)) * 0.55;
+        camera.fov = 72 + lensDistort * 32;
+        camera.updateProjectionMatrix();
+        renderer.toneMappingExposure = 1.5 + (1 - lensDistort) * 2.2;
+        scene.background.setHSL(0.05, 1.0, 0.02 + lensDistort * 0.05);
+        
+        if (radiusCam < 2.7) {
+          camera.position.x += (Math.random() - 0.5) * 0.07;
+          camera.position.y += (Math.random() - 0.5) * 0.07;
+        }
+        updateDistanceUI();
+      } else if (!afterSingularity && !resetRequested) {
+        radialSpeed += 0.002;
+        camera.position.z -= radialSpeed * delta * 40;
+        camera.position.x += (Math.random() - 0.5) * 0.15;
+        camera.position.y += (Math.random() - 0.5) * 0.15;
+        renderer.toneMappingExposure = 3.2 + Math.sin(time * 0.05) * 1.5;
+        scene.background.setHex(0xff8844);
+        coreGlow.intensity = 5 + Math.random() * 4;
+        if (Math.random() < 0.06) createFlashEffect(0.5);
+      }
+    } 
+    else {
+      // ORBIT MODE
+      if (!isDragging) targetAngleX += 0.0022;
+      cameraAngleX += (targetAngleX - cameraAngleX) * 0.04;
+      cameraAngleY += (targetAngleY - cameraAngleY) * 0.04;
+      const orbitRad = 15.5;
+      const xOrbit = Math.sin(cameraAngleX) * Math.cos(cameraAngleY) * orbitRad;
+      const yOrbit = Math.sin(cameraAngleY) * orbitRad * 0.6 + 1.2;
+      const zOrbit = Math.cos(cameraAngleX) * Math.cos(cameraAngleY) * orbitRad;
+      camera.position.lerp(new THREE.Vector3(xOrbit, yOrbit, zOrbit), 0.05);
+      camera.lookAt(0, 0, 0);
+      distanceFromBH = Math.sqrt(xOrbit*xOrbit + yOrbit*yOrbit + zOrbit*zOrbit);
+      updateDistanceUI();
+      camera.fov += (72 - camera.fov) * 0.06;
+      camera.updateProjectionMatrix();
+      renderer.toneMappingExposure += (1.7 - renderer.toneMappingExposure) * 0.04;
+      scene.background.setHex(0x010105);
+    }
+    stars.rotation.y += 0.0004;
+  } 
+  else if (resetRequested) {
+    // do nothing, blackout active, name animation will fire then full reset later
+    // ensure camera doesn't move
+    renderer.render(scene, camera);
+    requestAnimationFrame(animate);
+    return;
+  }
+  
+  renderer.render(scene, camera);
+  requestAnimationFrame(animate);
+}
+
+requestAnimationFrame(animate);
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+console.log('%cABDALLAH KHAFAGAH // CINEMATIC BLACKHOLE // NAME SLIDE RESET', 'color: #ff88cc; font-size: 14px');
+</script>
+</body>
+</html>
